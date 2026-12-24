@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101a35">
+<title>كاشف الكذب — نسخة تجريبية</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#141e38;--line:#263657;--cyan:#62d9e8;--muted:#9eacc8}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#1a2a50,#0b1020 55%);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#f5f7ff;min-height:100vh}
+main{max-width:520px;margin:auto;padding:24px 16px 40px}.head{text-align:center;margin:8px 0 22px}.logo{width:66px;height:66px;border:1px solid #3b6584;border-radius:22px;margin:auto auto 12px;display:grid;place-items:center;font-size:30px;background:#142b45}.head h1{font-size:25px;margin:0 0 7px}.head p{color:var(--muted);font-size:13px;margin:0}
+.panel{background:linear-gradient(145deg,#172440,#111a30);border:1px solid var(--line);border-radius:20px;padding:15px;margin:13px 0;box-shadow:0 12px 30px #0003}
+.video-wrap{position:relative;aspect-ratio:4/3;background:#050914;border-radius:14px;overflow:hidden;display:grid;place-items:center;color:var(--muted)}
+video{width:100%;height:100%;object-fit:cover;display:none;transform:scaleX(-1)}.placeholder{text-align:center;padding:18px}.placeholder div{font-size:34px;margin-bottom:8px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0}.label{font-size:13px;color:var(--muted)}.value{font-size:14px;font-weight:650}
+button{border:0;border-radius:13px;padding:14px 16px;font-size:15px;font-weight:700;width:100%;color:#07131d;background:linear-gradient(90deg,#6ce0e9,#80f0ce);margin-top:9px}
+button.secondary{background:#253653;color:#eef4ff;border:1px solid #3a4e70}button:disabled{opacity:.45}
+.meter{height:10px;background:#0a1224;border-radius:99px;overflow:hidden;border:1px solid #293a5d}.meter span{display:block;height:100%;width:0;background:linear-gradient(90deg,#5dd8e7,#8cf0bc);transition:width .1s}
+.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stat{background:#0d172c;border:1px solid #253656;border-radius:14px;padding:12px}.stat small{display:block;color:var(--muted);font-size:12px;margin-bottom:7px}.stat strong{font-size:19px}
+.note{font-size:12px;line-height:1.7;color:#aebbd4}.status{display:inline-flex;align-items:center;gap:7px;color:#a8e9d4;font-size:12px}.dot{width:7px;height:7px;border-radius:50%;background:#63e2b3}.foot{text-align:center;color:#8190ad;font-size:11px;margin-top:20px}
+</style></head>
+<body><main>
+<header class="head"><div class="logo">◉</div><h1>كاشف الكذب</h1><p>Truth Detector · نسخة تجريبية للآيفون</p></header>
+<section class="panel">
+<div class="row"><span class="value">الكاميرا الأمامية</span><span class="status" id="camStatus"><i class="dot"></i> متوقفة</span></div>
+<div class="video-wrap"><video id="video" autoplay playsinline muted></video><div class="placeholder" id="placeholder"><div>📷</div>اضغط بدء التجربة للسماح بالكاميرا والميكروفون</div></div>
+<div class="row"><span class="label">مستوى الصوت</span><span class="value" id="levelText">0%</span></div>
+<div class="meter"><span id="meterFill"></span></div>
+<div class="row"><span class="label">مدة الجلسة</span><span class="value" id="duration">00:00</span></div>
+<button id="start">بدء التجربة</button><button id="stop" class="secondary" disabled>إنهاء الجلسة</button>
+</section>
+<section class="panel"><div class="row"><strong>مؤشرات الجلسة</strong><span class="label">تتحدث أثناء التشغيل</span></div>
+<div class="statgrid">
+<div class="stat"><small>نشاط الصوت</small><strong id="soundState">—</strong></div>
+<div class="stat"><small>فترات الهدوء</small><strong id="silenceCount">0</strong></div>
+<div class="stat"><small>متوسط مستوى الصوت</small><strong id="avgLevel">0%</strong></div>
+<div class="stat"><small>حالة الجلسة</small><strong id="sessionState">جاهزة</strong></div>
+</div></section>
+<section class="panel"><strong>تنبيه مهم</strong><p class="note">هذه نسخة تقنية تجريبية لاكتشاف عمل الكاميرا والميكروفون وقياس مستوى الصوت وفترات الصمت فقط. لا تستطيع إثبات الصدق أو الكذب، ولا تُجري حالياً تحليلاً موثوقاً لتعابير الوجه أو المشاعر. تتم المعالجة داخل المتصفح ولا يتم رفع الصوت أو الفيديو إلى خادم بواسطة هذه الصفحة.</p></section>
+<div class="foot">Truth Detector · Prototype v0.1</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);let stream=null,ctx=null,analyser=null,raf=0,startAt=0,timer=null,quietStart=0,silences=0,samples=0,sum=0,lastQuiet=false;
+function fmt(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+async function start(){
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:{echoCancellation:true,noiseSuppression:true}});
+  $('video').srcObject=stream;$('video').style.display='block';$('placeholder').style.display='none';
+  $('camStatus').innerHTML='<i class="dot"></i> تعمل';$('sessionState').textContent='تعمل';
+  const AC=window.AudioContext||window.webkitAudioContext;ctx=new AC();await ctx.resume();analyser=ctx.createAnalyser();analyser.fftSize=1024;
+  const source=ctx.createMediaStreamSource(stream);source.connect(analyser);startAt=Date.now();silences=0;samples=0;sum=0;lastQuiet=false;quietStart=0;
+  $('start').disabled=true;$('stop').disabled=false;tick();timer=setInterval(()=>{$('duration').textContent=fmt(Math.floor((Date.now()-startAt)/1000))},500);
+ }catch(e){alert('تعذر تشغيل الكاميرا أو الميكروفون. افتح الرابط في Safari وتأكد من السماح بالأذونات. '+e.message)}
+}
+function tick(){if(!analyser)return;const data=new Uint8Array(analyser.fftSize);analyser.getByteTimeDomainData(data);let sq=0;for(let v of data){let x=(v-128)/128;sq+=x*x}let rms=Math.sqrt(sq/data.length);let pct=Math.min(100,Math.round(rms*380));$('meterFill').style.width=pct+'%';$('levelText').textContent=pct+'%';sum+=pct;samples++;$('avgLevel').textContent=Math.round(sum/samples)+'%';const quiet=pct<4;$('soundState').textContent=quiet?'هدوء':'صوت مرصود';if(quiet&&!lastQuiet){quietStart=Date.now()}if(!quiet&&lastQuiet&&Date.now()-quietStart>1200){silences++;$('silenceCount').textContent=silences}lastQuiet=quiet;raf=requestAnimationFrame(tick)}
+function stop(){cancelAnimationFrame(raf);clearInterval(timer);if(stream)stream.getTracks().forEach(t=>t.stop());if(ctx)ctx.close();stream=null;ctx=null;analyser=null;$('video').srcObject=null;$('video').style.display='none';$('placeholder').style.display='block';$('camStatus').innerHTML='<i class="dot"></i> متوقفة';$('sessionState').textContent='انتهت';$('start').disabled=false;$('stop').disabled=true;$('meterFill').style.width='0%';$('levelText').textContent='0%';}
+$('start').addEventListener('click',start);$('stop').addEventListener('click',stop);
+</script></body></html>
